@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Game</title>
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  font-family: Arial, sans-serif;
+  background: transparent;
+}
+
+#game {
+  position: relative;
+  width: 100%;
+  height: 500px;
+  overflow: hidden;
+}
+
+#player {
+  position: absolute;
+  bottom: -10px;
+  width: 160px;
+  height: 160px;
+  background: url("https://i.ibb.co/Dfzp69tz/25.png") no-repeat center/contain;
+}
+
+.falling {
+  position: absolute;
+  top: -140px;
+  width: 140px;
+  height: 160px;
+}
+
+.falling::after {
+  content: "";
+  width: 110px;
+  height: 110px;
+  display: block;
+  margin: auto;
+  background: url("https://i.ibb.co/B5XR56mX/26.png") no-repeat center/contain;
+}
+
+.controls {
+  position: fixed;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  z-index: 100;
+}
+
+.controls button {
+  width: 120px;
+  height: 120px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+}
+
+#score {
+  position: fixed;
+  top: 10px;
+  left: 10px;
+  font-size: 20px;
+  font-weight: bold;
+  color: white;
+}
+
+#questionBox {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: white;
+  padding: 25px;
+  border-radius: 20px;
+  text-align: center;
+  display: none;
+  z-index: 500;
+}
+
+#answers button {
+  margin: 10px;
+  padding: 12px 25px;
+  border: none;
+  border-radius: 12px;
+  cursor: pointer;
+  background: #a8ff60;
+  font-weight: bold;
+  box-shadow: 0 4px 0 #6fbf3a;
+}
+
+#winScreen {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: white;
+  padding: 30px;
+  border-radius: 15px;
+  text-align: center;
+  display: none;
+  z-index: 9999;
+}
+</style>
+</head>
+<body>
+
+<div id="game">
+  <div id="player"></div>
+
+  <div id="winScreen">
+    <h2>🎉 You Win!</h2>
+    <button id="restartBtnFinal">Start again</button>
+  </div>
+</div>
+
+<div id="score">Score: 0 / 10</div>
+
+<div id="questionBox">
+  <div id="questionText"></div>
+  <div id="answers"></div>
+</div>
+
+<div class="controls">
+  <button id="leftBtn"></button>
+  <button id="rightBtn"></button>
+</div>
+
+<script>
+const game = document.getElementById("game");
+const player = document.getElementById("player");
+const scoreEl = document.getElementById("score");
+const leftBtn = document.getElementById("leftBtn");
+const rightBtn = document.getElementById("rightBtn");
+const winScreen = document.getElementById("winScreen");
+const restartBtnFinal = document.getElementById("restartBtnFinal");
+const questionBox = document.getElementById("questionBox");
+const questionText = document.getElementById("questionText");
+const answersDiv = document.getElementById("answers");
+
+let score = 0;
+const targetScore = 10;
+let playerX = game.offsetWidth / 2;
+let moveLeft = false;
+let moveRight = false;
+let gameOver = false;
+let isPaused = false;
+
+player.style.left = playerX + "px";
+
+const allQuestions = [
+  { q: "She ___ to school every day", correct: "goes", wrong: "go" },
+  { q: "I ___ coffee in the morning", correct: "drink", wrong: "drinks" },
+  { q: "He ___ football on Sundays", correct: "plays", wrong: "play" },
+  { q: "They ___ English at school", correct: "study", wrong: "studies" },
+  { q: "We ___ pizza on Fridays", correct: "eat", wrong: "eats" },
+  { q: "My mom ___ dinner every day", correct: "cooks", wrong: "cook" },
+  { q: "She ___ TV in the evening", correct: "watches", wrong: "watch" },
+  { q: "He ___ to music", correct: "listens", wrong: "listen" },
+  { q: "They ___ in London", correct: "live", wrong: "lives" },
+  { q: "I ___ English", correct: "speak", wrong: "speaks" }
+];
+
+let pool = [...allQuestions];
+
+function getQuestion() {
+  if (pool.length === 0) pool = [...allQuestions];
+  return pool.splice(Math.random() * pool.length | 0, 1)[0];
+}
+
+function updateScore() {
+  scoreEl.textContent = `Score: ${score} / ${targetScore}`;
+}
+
+function showWin() {
+  winScreen.style.display = "block";
+}
+
+function showQuestion(callback) {
+  isPaused = true;
+  const q = getQuestion();
+
+  questionBox.style.display = "block";
+  questionText.textContent = q.q;
+  answersDiv.innerHTML = "";
+
+  [q.correct, q.wrong].sort(() => Math.random() - 0.5).forEach(opt => {
+    const btn = document.createElement("button");
+    btn.textContent = opt;
+
+    btn.onclick = () => {
+      questionBox.style.display = "none";
+      isPaused = false;
+      callback(opt === q.correct);
+    };
+
+    answersDiv.appendChild(btn);
+  });
+}
+
+function movePlayer(dx) {
+  playerX += dx;
+  playerX = Math.max(0, Math.min(game.offsetWidth - player.offsetWidth, playerX));
+  player.style.left = playerX + "px";
+}
+
+function createCarrot() {
+  if (gameOver) return;
+
+  const el = document.createElement("div");
+  el.className = "falling";
+  el.style.left = Math.random() * (game.offsetWidth - 140) + "px";
+  game.appendChild(el);
+
+  let y = -140;
+
+  const fall = setInterval(() => {
+    if (isPaused) return;
+
+    y += 3;
+    el.style.top = y + "px";
+
+    const f = el.getBoundingClientRect();
+    const p = player.getBoundingClientRect();
+
+    if (f.bottom > p.top && f.left < p.right && f.right > p.left) {
+      showQuestion((ok) => {
+        score += ok ? 1 : -1;
+        updateScore();
+        if (score >= targetScore) {
+          gameOver = true;
+          showWin();
+        }
+      });
+
+      clearInterval(fall);
+      el.remove();
+    }
+
+    if (y > game.offsetHeight) {
+      clearInterval(fall);
+      el.remove();
+    }
+  }, 20);
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "ArrowLeft") movePlayer(-10);
+  if (e.key === "ArrowRight") movePlayer(10);
+});
+
+restartBtnFinal.onclick = () => location.reload();
+
+setInterval(createCarrot, 2500);
+updateScore();
+</script>
+
+</body>
+</html>
